@@ -28,7 +28,7 @@ podman push your-registry.example.com/your-org/github-self-hosted-runner:latest
 
 ### Option 2 — Pipeline build using GitHub Actions
 
-- [.github/workflows/traditional-image.yaml](../.github/workflows/traditional-image.yaml)
+- [.github/workflows/traditional-image-selfhosted-podman.yaml](../.github/workflows/traditional-image-selfhosted-podman.yaml)
   - This uses the self-hosted runner deployed to OpenShift.
 
 ## Deploy with Helm CLI

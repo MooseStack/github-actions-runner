@@ -14,7 +14,7 @@ name: Traditional Runner Image Build
 #       - 'container_image/entrypoint.sh'
 #       - 'container_image/get_github_app_token.sh'
 #       - 'container_image/register.sh'
-#       - .github/workflows/traditional-image.yaml
+#       - .github/workflows/traditional-image-selfhosted-podman.yaml
 on: workflow_dispatch
       
 permissions:
@@ -32,18 +32,28 @@ jobs:
     # 1. Checkout repo
     - uses: actions/checkout@v6
 
-    # Get runner version for image tag on push
-    - name: Get Runner version
+    - name: Get latest runner release
       id: runner-version
-      run: |
-        version=$(grep -oP '^ARG RUNNER_VERSION=\K.*' container_image/Containerfile)-$(date +%s); \
-        echo "runner_version=$version" >> "$GITHUB_OUTPUT"
+      uses: actions/github-script@v9
+      with:
+        script: |
+          const { data } = await github.rest.repos.getLatestRelease({
+            owner: 'actions', repo: 'runner'
+          })
+          const version = data.tag_name.replace(/^v/, '')
+          if (!/^\d+\.\d+\.\d+$/.test(version)) {
+            throw new Error('Unexpected runner release tag: ' + data.tag_name)
+          }
+          core.setOutput('runner_version', version)
+          core.setOutput('image_version', version + '-' + Math.floor(Date.now() / 1000))
 
     # 2. Build base image
     - name: Build base image
       id: build-base
       uses: redhat-actions/buildah-build@v2
       with:
+        build-args: |
+          RUNNER_VERSION=${{ steps.runner-version.outputs.runner_version }}
         image: runner-base
         tags: latest
         containerfiles: |
@@ -56,7 +66,7 @@ jobs:
       uses: redhat-actions/buildah-build@v2
       with:
         image: ${{ env.IMAGE_NAME }}
-        tags: ubi9-traditional-runner-latest ubi9-traditional-runner-v${{steps.runner-version.outputs.runner_version}}
+        tags: ubi9-traditional-runner-latest ubi9-traditional-runner-v${{steps.runner-version.outputs.image_version}}
         build-args: |
           BASE_IMAGE=localhost/runner-base:latest
         containerfiles: |

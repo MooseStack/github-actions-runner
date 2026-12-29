@@ -7,7 +7,7 @@ name: ARC Runner Image Build
 #       - 'container_image/Containerfile'
 #       - 'container_image/Containerfile.arc'
 #       - 'container_image/etc-containers-storage.conf'
-#       - .github/workflows/arc-image.yaml
+#       - .github/workflows/arc-image-selfhosted-podman.yaml
 on: workflow_dispatch
 
 permissions:
@@ -24,16 +24,27 @@ jobs:
     steps:
     - uses: actions/checkout@v6
 
-    - name: Get Runner version
+    - name: Get latest runner release
       id: runner-version
-      run: |
-        version=$(grep -oP '^ARG RUNNER_VERSION=\K.*' container_image/Containerfile)-$(date +%s); \
-        echo "runner_version=$version" >> "$GITHUB_OUTPUT"
+      uses: actions/github-script@v9
+      with:
+        script: |
+          const { data } = await github.rest.repos.getLatestRelease({
+            owner: 'actions', repo: 'runner'
+          })
+          const version = data.tag_name.replace(/^v/, '')
+          if (!/^\d+\.\d+\.\d+$/.test(version)) {
+            throw new Error('Unexpected runner release tag: ' + data.tag_name)
+          }
+          core.setOutput('runner_version', version)
+          core.setOutput('image_version', version + '-' + Math.floor(Date.now() / 1000))
 
     - name: Build base image
       id: build-base
       uses: redhat-actions/buildah-build@v2
       with:
+        build-args: |
+          RUNNER_VERSION=${{ steps.runner-version.outputs.runner_version }}
         image: runner-base
         tags: latest
         containerfiles: |
@@ -45,7 +56,7 @@ jobs:
       uses: redhat-actions/buildah-build@v2
       with:
         image: ${{ env.IMAGE_NAME }}
-        tags: ubi9-arc-runner-latest ubi9-arc-runner-v${{steps.runner-version.outputs.runner_version}}
+        tags: ubi9-arc-runner-latest ubi9-arc-runner-v${{steps.runner-version.outputs.image_version}}
         build-args: |
           BASE_IMAGE=localhost/runner-base:latest
         containerfiles: |

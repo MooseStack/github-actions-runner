@@ -2,7 +2,7 @@
 FROM registry.access.redhat.com/ubi9/ubi-minimal:latest AS builder
 
 ARG TKN_VERSION=0.43.0
-ARG RUNNER_VERSION=2.335.1
+ARG RUNNER_VERSION=2.335.1 # Will pickup latest if building using GitHub Actions in this repo
 
 ENV TKN_URL="https://github.com/tektoncd/cli/releases/download/v${TKN_VERSION}/tkn_${TKN_VERSION}_Linux_x86_64.tar.gz" \
     RUNNER_URL="https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz"

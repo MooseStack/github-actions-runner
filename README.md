@@ -14,8 +14,8 @@
 ├── helm-traditional/               # Helm chart — traditional runner (Deployment)
 ├── helm-arc-openshift/             # Helm chart — ARC runner (autoscaling ephemeral)
 └── .github/workflows/              # CI pipelines for image builds
-    ├── traditional-image.yaml
-    └── arc-image.yaml
+    ├── traditional-image-selfhosted-podman.yaml
+    └── arc-image-selfhosted-podman.yaml
 ```
 
 # Deploy:

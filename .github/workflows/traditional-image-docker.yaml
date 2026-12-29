@@ -32,16 +32,27 @@ jobs:
       with:
         driver: docker
 
-    - name: Get Runner version
+    - name: Get latest runner release
       id: runner-version
-      run: |
-        version=$(grep -oP '^ARG RUNNER_VERSION=\K.*' container_image/Containerfile)-$(date +%s)
-        echo "runner_version=$version" >> "$GITHUB_OUTPUT"
+      uses: actions/github-script@v9
+      with:
+        script: |
+          const { data } = await github.rest.repos.getLatestRelease({
+            owner: 'actions', repo: 'runner'
+          })
+          const version = data.tag_name.replace(/^v/, '')
+          if (!/^\d+\.\d+\.\d+$/.test(version)) {
+            throw new Error('Unexpected runner release tag: ' + data.tag_name)
+          }
+          core.setOutput('runner_version', version)
+          core.setOutput('image_version', version + '-' + Math.floor(Date.now() / 1000))
 
     - name: Build base image
       id: build-base
       uses: docker/build-push-action@v7
       with:
+        build-args: |
+          RUNNER_VERSION=${{ steps.runner-version.outputs.runner_version }}
         context: ./container_image
         file: ./container_image/Containerfile
         tags: localhost/runner-base:latest
@@ -62,10 +73,10 @@ jobs:
         file: ./container_image/Containerfile.traditional
         tags: |
           ${{ env.IMAGE_NAME }}:ubi9-traditional-runner-latest
-          ${{ env.IMAGE_NAME }}:ubi9-traditional-runner-v${{ steps.runner-version.outputs.runner_version }}
+          ${{ env.IMAGE_NAME }}:ubi9-traditional-runner-v${{ steps.runner-version.outputs.image_version }}
         build-args: |
           BASE_IMAGE=localhost/runner-base:latest
         push: true
 
     - name: Print image url
-      run: echo "Image pushed to ${{ env.IMAGE_NAME }}:ubi9-traditional-runner-latest and ${{ env.IMAGE_NAME }}:ubi9-traditional-runner-v${{ steps.runner-version.outputs.runner_version }}"
+      run: echo "Image pushed to ${{ env.IMAGE_NAME }}:ubi9-traditional-runner-latest and ${{ env.IMAGE_NAME }}:ubi9-traditional-runner-v${{ steps.runner-version.outputs.image_version }}"
